@@ -31,8 +31,6 @@ jobs:
       - name: Capture Main Scene Screenshot
         run: |
           mkdir -p screenshots
-          xvfb-run -a godot --headless --path . --quit-after 5 2>&1 || true
-          # Capture using godot's built-in screenshot via a small script
           cat > /tmp/capture.gd <<'EOF'
 extends SceneTree
 func _init():
