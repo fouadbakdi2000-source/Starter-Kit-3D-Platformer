@@ -1,0 +1,63 @@
+name: Build Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.6.0
+          use-dotnet: false
+
+      - name: Download Export Templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.6.stable
+          wget -q https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz -O /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          cp -r /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.6.stable/
+
+      - name: Install xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Capture Main Scene Screenshot
+        run: |
+          mkdir -p screenshots
+          xvfb-run -a godot --headless --path . --quit-after 5 2>&1 || true
+          # Capture using godot's built-in screenshot via a small script
+          cat > /tmp/capture.gd <<'EOF'
+extends SceneTree
+func _init():
+    await get_tree().process_frame
+    var img = get_viewport().get_texture().get_image()
+    img.save_png("res://screenshots/main_scene.png")
+    quit()
+EOF
+          xvfb-run -a godot --headless --script /tmp/capture.gd --path . 2>&1 || true
+          ls -la screenshots/ || true
+
+      - name: Upload Screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-test-screenshots
+          path: screenshots/
+
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          xvfb-run -a godot --headless --export-debug "Android" build/app-debug.apk --path . 2>&1 || true
+          ls -la build/ || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: build/app-debug.apk
