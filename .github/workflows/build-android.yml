@@ -1,9 +1,9 @@
-name: Build Android
-
-on:
+"on":
   push:
     branches: [main]
   workflow_dispatch:
+
+name: Build Android
 
 jobs:
   build:
